@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 066cf82f8f80d408c856e48fc8f1127b, type: 3}
+  m_Name: vFavorites Data
+  m_EditorClassIdentifier: 
+  pages:
+  - items:
+    - globalId:
+        globalObjectIdString: GlobalObjectId_V1-1-f752a86ac38a0ac499382dd0b0f2e6f2-102900000-0
+      _typeString: UnityEditor.DefaultAsset, UnityEditor.CoreModule, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _obj: {fileID: 102900000, guid: f752a86ac38a0ac499382dd0b0f2e6f2, type: 3}
+      isSceneGameObject: 0
+      isFolder: 1
+      isAsset: 0
+      _id: 1061616418
+    - globalId:
+        globalObjectIdString: GlobalObjectId_V1-1-f3634957b42bebc4daec5c356a51b94f-102900000-0
+      _typeString: UnityEditor.DefaultAsset, UnityEditor.CoreModule, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _obj: {fileID: 102900000, guid: f3634957b42bebc4daec5c356a51b94f, type: 3}
+      isSceneGameObject: 0
+      isFolder: 1
+      isAsset: 0
+      _id: 1049924061
+    - globalId:
+        globalObjectIdString: GlobalObjectId_V1-1-5197db0cc751b7e4882027a414ffedc6-102900000-0
+      _typeString: UnityEditor.DefaultAsset, UnityEditor.CoreModule, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _obj: {fileID: 102900000, guid: 5197db0cc751b7e4882027a414ffedc6, type: 3}
+      isSceneGameObject: 0
+      isFolder: 1
+      isAsset: 0
+      _id: 1059811475
+    - globalId:
+        globalObjectIdString: GlobalObjectId_V1-1-51837b8569adcd8438671b2bed21e575-102900000-0
+      _typeString: UnityEditor.DefaultAsset, UnityEditor.CoreModule, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _obj: {fileID: 102900000, guid: 51837b8569adcd8438671b2bed21e575, type: 3}
+      isSceneGameObject: 0
+      isFolder: 1
+      isAsset: 0
+      _id: 1050063525
+    name: Page 1
+    _id: 1061242078
+  - items: []
+    name: Page 2
+    _id: 1063136992
+  - items: []
+    name: Page 3
+    _id: 1057411073
+  - items: []
+    name: Page 4
+    _id: 1063197804
+  - items: []
+    name: Page 5
+    _id: 1059719623
+  - items: []
+    name: Page 6
+    _id: 0
+  rowScale: 1
