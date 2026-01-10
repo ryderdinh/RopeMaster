@@ -1,15 +1,21 @@
 ﻿using UnityEngine;
 using UnityEngine.Events;
-using Obi;
 
 namespace Obi.Samples
 {
     [RequireComponent(typeof(ObiSolver))]
     public class GamePlayController : MonoBehaviour
     {
+        [Header("Systems")]
+        public RopeInputManager inputManager;
+        public RopeLevelManager levelManager;
+        public RopeGridSystem gridSystem;
+        
+        [Header("Slots")]
         public RopeTangledPegSlot[] pegSlots;
-        public float pegHoverHeight = 1f;
         public float maxPegDistanceFromSlot = 1.5f;
+        
+        [Header("Win Condition")]
         public int framesWithoutContactsToWin = 30;
         public UnityEvent onFinish = new UnityEvent();
 
@@ -19,99 +25,154 @@ namespace Obi.Samples
         public Color hoverPlaneColor = new Color(1, 1, 0, 0.15f);
         public Color nearestSlotColor = new Color(0, 1, 1, 0.5f);
 
-        private RopeTangledPeg selectedPeg;
-        private Plane floor = new Plane(Vector3.up, 0);
-        private int framesSinceLastContact = 0;
-        private ObiSolver solver;
-        private bool isGameFinished = false;
+        private RopeTangledPeg _selectedPeg;
+        private Plane _floor = new Plane(Vector3.up, 0);
+        private int _framesSinceLastContact;
+        private ObiSolver _solver;
+        private bool _isGameFinished;
 
         void Awake()
         {
-            solver = GetComponent<ObiSolver>();
+            _solver = GetComponent<ObiSolver>();
+            
+            // ✅ FIND SYSTEMS
+            if (inputManager == null) inputManager = FindObjectOfType<RopeInputManager>();
+            if (levelManager == null) levelManager = FindObjectOfType<RopeLevelManager>();
+            if (gridSystem == null) gridSystem = FindObjectOfType<RopeGridSystem>();
         }
 
         void OnEnable()
         {
-            solver.OnParticleCollision += Solver_OnParticleCollision;
-            isGameFinished = false;
-            framesSinceLastContact = 0;
+            _solver.OnParticleCollision += Solver_OnParticleCollision;
+            _isGameFinished = false;
+            _framesSinceLastContact = 0;
+            
+            // ✅ SUBSCRIBE TO INPUT EVENTS
+            if (inputManager != null)
+            {
+                inputManager.OnPegSelected += HandlePegSelected;
+                inputManager.OnPegDragged += HandlePegDragged;
+                inputManager.OnPegDropped += HandlePegDropped;
+            }
         }
 
         void OnDisable()
         {
-            solver.OnParticleCollision -= Solver_OnParticleCollision;
+            _solver.OnParticleCollision -= Solver_OnParticleCollision;
+            
+            // ✅ UNSUBSCRIBE FROM INPUT EVENTS
+            if (inputManager != null)
+            {
+                inputManager.OnPegSelected -= HandlePegSelected;
+                inputManager.OnPegDragged -= HandlePegDragged;
+                inputManager.OnPegDropped -= HandlePegDropped;
+            }
         }
 
         void Update()
         {
-            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
-
-            if (Input.GetMouseButtonDown(0))
+            // ✅ HIGHLIGHT NEAREST SLOT
+            if (_selectedPeg != null)
             {
-                if (Physics.Raycast(ray, out RaycastHit hit) &&
-                    hit.transform.TryGetComponent(out RopeTangledPeg peg) &&
-                    peg.currentSlot != null)
+                RopeTangledPegSlot closest = FindCandidateSlot(_selectedPeg);
+                
+                // Reset all slot colors
+                foreach (var slot in pegSlots)
                 {
-                    selectedPeg = peg;
-                    selectedPeg.UndockFromCurrentSlot();
+                    if (slot != null) slot.ResetColor();
                 }
-            }
-
-            if (selectedPeg != null)
-            {
-                if (floor.Raycast(ray, out float enter))
-                {
-                    Vector3 target = ray.GetPoint(enter) + Vector3.up * pegHoverHeight;
-            
-                    // ✅ CLAMP VÀO MOVEMENT RADIUS (straight distance)
-                    if (selectedPeg.ropeController != null)
-                    {
-                        target = selectedPeg.ropeController.ClampToMovementRadius(
-                            selectedPeg.transform, 
-                            target
-                        );
-                    }
-            
-                    selectedPeg.MoveTowards(target);
-                }
-
-                RopeTangledPegSlot closest = FindCandidateSlot(selectedPeg);
+                
+                // Tint nearest slot
                 if (closest != null)
-                    closest.Tint();
-
-                if (Input.GetMouseButtonUp(0))
                 {
-                    if (closest != null)
-                        selectedPeg.DockInSlot(closest);
-                    else if (selectedPeg.currentSlot != null)
-                        selectedPeg.DockInSlot(selectedPeg.currentSlot);
-
-                    selectedPeg = null;
+                    closest.Tint();
                 }
             }
 
-            if (framesSinceLastContact >= framesWithoutContactsToWin && !isGameFinished)
+            // ✅ CHECK WIN CONDITION
+            if (_framesSinceLastContact >= framesWithoutContactsToWin && !_isGameFinished)
             {
-                isGameFinished = true;
+                _isGameFinished = true;
                 onFinish.Invoke();
+                Debug.Log("[GamePlayController] LEVEL COMPLETED!");
             }
         }
+        
+        // ================= INPUT HANDLERS =================
+        
+        /// <summary>
+        /// ✅ HANDLE PEG SELECTED
+        /// </summary>
+        private void HandlePegSelected(RopeTangledPeg peg)
+        {
+            if (peg == null || peg.pegType == PegType.Fixed)
+            {
+                return;
+            }
+            
+            _selectedPeg = peg;
+            _selectedPeg.UndockFromCurrentSlot();
+            _selectedPeg.SetHighlight(true);
+            
+            Debug.Log($"[GamePlay] Peg selected: {peg.name}");
+        }
+        
+        /// <summary>
+        /// ✅ HANDLE PEG DRAGGED
+        /// </summary>
+        private void HandlePegDragged(Vector3 worldPos)
+        {
+            if (_selectedPeg == null) return;
+            
+            // ✅ MOVE PEG TO TARGET
+            _selectedPeg.MoveTowards(worldPos);
+        }
+        
+        /// <summary>
+        /// ✅ HANDLE PEG DROPPED
+        /// </summary>
+        private void HandlePegDropped(RopeTangledPeg peg, RopeTangledPegSlot nearestSlot)
+        {
+            if (peg == null) return;
+            
+            peg.SetHighlight(false);
+            
+            // ✅ DOCK IN NEAREST SLOT OR RETURN TO ORIGINAL
+            if (nearestSlot != null)
+            {
+                peg.DockInSlot(nearestSlot);
+                Debug.Log($"[GamePlay] Peg docked in slot: {nearestSlot.name}");
+            }
+            else if (peg.currentSlot != null)
+            {
+                peg.DockInSlot(peg.currentSlot);
+                Debug.Log($"[GamePlay] Peg returned to original slot");
+            }
+            
+            _selectedPeg = null;
+        }
+        
+        // ================= SLOT FINDING =================
 
         private RopeTangledPegSlot FindCandidateSlot(RopeTangledPeg peg)
         {
+            if (pegSlots == null || pegSlots.Length == 0) return null;
+            
             RopeTangledPegSlot closest = null;
             float closestDistance = float.MaxValue;
 
             for (int i = 0; i < pegSlots.Length; i++)
             {
                 var slot = pegSlots[i];
+                if (slot == null) continue;
+                
                 slot.ResetColor();
                 
-                if (slot.currentPeg != null)
+                if (slot.currentPeg != null && slot.currentPeg != peg)
                     continue;
 
-                Vector3 a = floor.ClosestPointOnPlane(slot.transform.position);
-                Vector3 b = floor.ClosestPointOnPlane(peg.transform.position);
+                Vector3 a = _floor.ClosestPointOnPlane(slot.transform.position);
+                Vector3 b = _floor.ClosestPointOnPlane(peg.transform.position);
 
                 float sqrDistance = (a - b).sqrMagnitude;
                 float maxSqrDistance = maxPegDistanceFromSlot * maxPegDistanceFromSlot;
@@ -126,6 +187,8 @@ namespace Obi.Samples
             
             return closest;
         }
+        
+        // ================= COLLISION HANDLER =================
 
         private void Solver_OnParticleCollision(ObiSolver s, ObiNativeContactList e)
         {
@@ -143,21 +206,55 @@ namespace Obi.Samples
                 }
             }
 
-            framesSinceLastContact = ropeContacts == 0
-                ? framesSinceLastContact + 1
+            _framesSinceLastContact = ropeContacts == 0
+                ? _framesSinceLastContact + 1
                 : 0;
         }
+        
+        // ================= PUBLIC API =================
+        
+        /// <summary>
+        /// ✅ RESTART LEVEL
+        /// </summary>
+        public async void RestartLevel()
+        {
+            if (levelManager != null)
+            {
+                await levelManager.ReloadLevel();
+            }
+            
+            _isGameFinished = false;
+            _framesSinceLastContact = 0;
+        }
+        
+        /// <summary>
+        /// ✅ LOAD NEXT LEVEL
+        /// </summary>
+        public async void LoadNextLevel()
+        {
+            if (levelManager != null)
+            {
+                await levelManager.LoadNextLevel();
+            }
+            
+            _isGameFinished = false;
+            _framesSinceLastContact = 0;
+        }
 
+        // ================= GIZMOS =================
+        
         void OnDrawGizmos()
         {
             if (!showPegZonesWhenDragging) return;
-            if (selectedPeg == null) return;
+            if (_selectedPeg == null) return;
+
+            float pegHoverHeight = 1f;
 
             Gizmos.color = hoverPlaneColor;
             Vector3 planeCenter = Vector3.up * pegHoverHeight;
             Gizmos.DrawCube(planeCenter, new Vector3(20f, 0.01f, 20f));
 
-            RopeTangledPegSlot nearestSlot = FindCandidateSlot(selectedPeg);
+            RopeTangledPegSlot nearestSlot = FindCandidateSlot(_selectedPeg);
 
             foreach (var slot in pegSlots)
             {
@@ -185,13 +282,13 @@ namespace Obi.Samples
                 if (isNearest)
                 {
                     Gizmos.color = new Color(0, 1, 1, 0.5f);
-                    Gizmos.DrawLine(selectedPeg.transform.position, slotPos);
+                    Gizmos.DrawLine(_selectedPeg.transform.position, slotPos);
                 }
             }
 
             Gizmos.color = Color.yellow;
-            Gizmos.DrawWireSphere(selectedPeg.transform.position, 0.25f);
-            Gizmos.DrawLine(selectedPeg.transform.position, selectedPeg.transform.position + Vector3.up * 0.5f);
+            Gizmos.DrawWireSphere(_selectedPeg.transform.position, 0.25f);
+            Gizmos.DrawLine(_selectedPeg.transform.position, _selectedPeg.transform.position + Vector3.up * 0.5f);
         }
 
         private void DrawWireCylinder(Vector3 center, float radius, float height)

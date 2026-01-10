@@ -15,12 +15,15 @@ MonoBehaviour:
   sceneDatas_byGuid:
     keys:
     - cc8eb4859f5b4c142b555ed750db24ef
+    - 2db6756867e7ca0438a23a69cae2c451
     values:
+    - goDatas_byGlobalId:
+        keys: []
+        values: []
     - goDatas_byGlobalId:
         keys: []
         values: []
   bookmarks: []
   bookmarkedScenePaths:
-  - Assets/Project Files/Game/Scenes/Rope.unity
-  - Assets/Obi/Samples/RopeAndRod/TangledRopes 1.unity
   - Assets/Obi/Samples/RopeAndRod/TangledRopes.unity
+  - Assets/Project Files/Game/Scenes/TangledRopes 1.unity
