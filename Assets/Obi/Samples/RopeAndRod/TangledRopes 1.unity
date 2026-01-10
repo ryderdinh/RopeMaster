@@ -454,6 +454,7 @@ MonoBehaviour:
   outSpeed: 6
   inSpeed: 4
   maxLength: 10
+  maxMovementRadius: 5
   dragOutSpeedMultiplier: 2
   disableRetractWhileDragging: 1
   showMovementZones: 1
@@ -842,7 +843,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   solverIndices:
-    serializedContents: 000000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b0000000c0000000d0000000e0000000f000000100000001100000012000000130000001400000015000000160000001700000018000000190000001a0000001b0000001c0000001d0000001e0000001f000000200000002100000022000000230000002400000025000000260000002700000028000000290000002a0000002b0000002c0000002d0000002e0000002f000000300000003100000032000000330000003400000035000000360000003700000038000000390000003a0000003b0000003c0000003d0000003e0000003f000000400000004100000042000000430000004400000045000000460000004700000048000000490000004a0000004b0000004c0000004d0000004e0000004f000000500000005100000052000000530000005400000055000000560000005700000058000000590000005a0000005b0000005c0000005d0000005e0000005f000000600000006100000062000000630000006400000065000000660000006700000068000000690000006a0000006b0000006c0000006d0000006e0000006f000000700000007100000072000000730000007400000075000000760000007700000078000000790000007a0000007b0000007c0000007d0000007e0000007f000000800000008100000082000000830000008400000085000000860000008700000088000000
+    serializedContents: 000000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b0000000c0000000d0000000e0000000f000000100000001100000012000000130000001400000015000000160000001700000018000000190000001a0000001b0000001c0000001d0000001e0000001f000000200000002100000022000000230000002400000025000000260000002700000028000000290000002a0000002b0000002c0000002d0000002e0000002f000000300000003100000032000000330000003400000035000000360000003700000038000000390000003a0000003b0000003c0000003d0000003e0000003f000000400000004100000042000000430000004400000045000000460000004700000048000000490000004a0000004b0000004c0000004d0000004e0000004f00000050000000510000005200000053000000540000005500000056000000
     m_AlignBytes: 16
   groupID: 1
   m_CollisionMaterial: {fileID: 0}
@@ -1124,7 +1125,8 @@ MonoBehaviour:
   inThreshold: 0.05
   outSpeed: 6
   inSpeed: 4
-  maxLength: 4.1
+  maxLength: 15
+  maxMovementRadius: 4
   dragOutSpeedMultiplier: 2
   disableRetractWhileDragging: 1
   showMovementZones: 1
@@ -1155,7 +1157,7 @@ MonoBehaviour:
     motionVectors: 0
     renderingLayerMask: 4294967295
   <particleColor>k__BackingField: {r: 0, g: 0, b: 0, a: 1}
-  <radiusScale>k__BackingField: 1
+  <radiusScale>k__BackingField: 0
 --- !u!1 &419516631
 GameObject:
   m_ObjectHideFlags: 0
@@ -1936,7 +1938,7 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 618653339}
   m_Mesh: {fileID: -4757959062470489246, guid: 363f03decf13f9c40b7a93989ca171b0, type: 3}
---- !u!1 &704606171
+--- !u!1 &798739144
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1944,8 +1946,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 704606173}
-  - component: {fileID: 704606172}
+  - component: {fileID: 798739146}
+  - component: {fileID: 798739145}
   m_Layer: 0
   m_Name: BurstCollisionWorld
   m_TagString: Untagged
@@ -1953,13 +1955,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &704606172
+--- !u!114 &798739145
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 704606171}
+  m_GameObject: {fileID: 798739144}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f1a161c4294214a4fbcb7e9e94800494, type: 3}
@@ -1967,13 +1969,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cellSpans:
     m_AlignBytes: 16
---- !u!4 &704606173
+--- !u!4 &798739146
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 704606171}
+  m_GameObject: {fileID: 798739144}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -4517,7 +4519,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   solverIndices:
-    serializedContents: 890000008a0000008b0000008c0000008d0000008e0000008f000000900000009100000092000000930000009400000095000000960000009700000098000000990000009a0000009b0000009c0000009d0000009e0000009f000000a0000000a1000000a2000000a3000000a4000000a5000000a6000000a7000000a8000000a9000000aa000000ab000000ac000000ad000000ae000000af000000b0000000b1000000b2000000b3000000b4000000b5000000b6000000b7000000b8000000b9000000ba000000bb000000bc000000bd000000be000000bf000000c0000000c1000000c2000000c3000000c4000000c5000000c6000000c7000000c8000000c9000000ca000000cb000000cc000000cd000000ce000000cf000000d0000000d1000000d2000000d3000000d4000000d5000000d6000000d7000000d8000000d9000000da000000db000000dc000000dd000000de000000df000000e0000000e1000000e2000000e3000000e4000000e5000000e6000000e7000000e8000000e9000000ea000000eb000000ec000000ed000000ee000000ef000000f0000000f1000000f2000000f3000000f4000000f5000000f6000000f7000000f8000000f9000000fa000000fb000000fc000000fd000000fe000000ff0000000001000001010000020100000301000004010000050100000601000007010000
+    serializedContents: 5700000058000000590000005a0000005b0000005c0000005d0000005e0000005f000000600000006100000062000000630000006400000065000000660000006700000068000000690000006a0000006b0000006c0000006d0000006e0000006f000000700000007100000072000000730000007400000075000000760000007700000078000000790000007a0000007b0000007c0000007d0000007e0000007f000000800000008100000082000000830000008400000085000000860000008700000088000000890000008a0000008b0000008c0000008d0000008e0000008f000000900000009100000092000000930000009400000095000000960000009700000098000000990000009a0000009b0000009c0000009d0000009e0000009f000000a0000000a1000000a2000000a3000000
     m_AlignBytes: 16
   groupID: 2
   m_CollisionMaterial: {fileID: 0}
@@ -4526,133 +4528,133 @@ MonoBehaviour:
   m_SelfCollisions: 1
   restLength_: 8.8720665
   elements:
-  - particle1: 137
-    particle2: 138
+  - particle1: 87
+    particle2: 88
     restLength: 0.20002283
     constraintForce: 0
     tearResistance: 1
-  - particle1: 138
-    particle2: 139
+  - particle1: 88
+    particle2: 89
     restLength: 0.19997717
     constraintForce: 0
     tearResistance: 1
-  - particle1: 139
-    particle2: 140
+  - particle1: 89
+    particle2: 90
     restLength: 0.35217127
     constraintForce: 0
     tearResistance: 1
-  - particle1: 140
-    particle2: 141
+  - particle1: 90
+    particle2: 91
     restLength: 0.37707853
     constraintForce: 0
     tearResistance: 1
-  - particle1: 141
-    particle2: 142
+  - particle1: 91
+    particle2: 92
     restLength: 0.37768462
     constraintForce: 0
     tearResistance: 1
-  - particle1: 142
-    particle2: 143
+  - particle1: 92
+    particle2: 93
     restLength: 0.3818593
     constraintForce: 0
     tearResistance: 1
-  - particle1: 143
-    particle2: 144
+  - particle1: 93
+    particle2: 94
     restLength: 0.38565263
     constraintForce: 0
     tearResistance: 1
-  - particle1: 144
-    particle2: 145
+  - particle1: 94
+    particle2: 95
     restLength: 0.38304582
     constraintForce: 0
     tearResistance: 1
-  - particle1: 145
-    particle2: 146
+  - particle1: 95
+    particle2: 96
     restLength: 0.38444158
     constraintForce: 0
     tearResistance: 1
-  - particle1: 146
-    particle2: 147
+  - particle1: 96
+    particle2: 97
     restLength: 0.3847864
     constraintForce: 0
     tearResistance: 1
-  - particle1: 147
-    particle2: 148
+  - particle1: 97
+    particle2: 98
     restLength: 0.38408214
     constraintForce: 0
     tearResistance: 1
-  - particle1: 148
-    particle2: 149
+  - particle1: 98
+    particle2: 99
     restLength: 0.384023
     constraintForce: 0
     tearResistance: 1
-  - particle1: 149
-    particle2: 150
+  - particle1: 99
+    particle2: 100
     restLength: 0.38424167
     constraintForce: 0
     tearResistance: 1
-  - particle1: 150
-    particle2: 151
+  - particle1: 100
+    particle2: 101
     restLength: 0.3842686
     constraintForce: 0
     tearResistance: 1
-  - particle1: 151
-    particle2: 152
+  - particle1: 101
+    particle2: 102
     restLength: 0.38410887
     constraintForce: 0
     tearResistance: 1
-  - particle1: 152
-    particle2: 153
+  - particle1: 102
+    particle2: 103
     restLength: 0.38368052
     constraintForce: 0
     tearResistance: 1
-  - particle1: 153
-    particle2: 154
+  - particle1: 103
+    particle2: 104
     restLength: 0.3848515
     constraintForce: 0
     tearResistance: 1
-  - particle1: 154
-    particle2: 155
+  - particle1: 104
+    particle2: 105
     restLength: 0.38470802
     constraintForce: 0
     tearResistance: 1
-  - particle1: 155
-    particle2: 156
+  - particle1: 105
+    particle2: 106
     restLength: 0.38331065
     constraintForce: 0
     tearResistance: 1
-  - particle1: 156
-    particle2: 157
+  - particle1: 106
+    particle2: 107
     restLength: 0.3852491
     constraintForce: 0
     tearResistance: 1
-  - particle1: 157
-    particle2: 158
+  - particle1: 107
+    particle2: 108
     restLength: 0.3818891
     constraintForce: 0
     tearResistance: 1
-  - particle1: 158
-    particle2: 159
+  - particle1: 108
+    particle2: 109
     restLength: 0.27774453
     constraintForce: 0
     tearResistance: 1
-  - particle1: 159
-    particle2: 160
+  - particle1: 109
+    particle2: 110
     restLength: 0.27794865
     constraintForce: 0
     tearResistance: 1
-  - particle1: 160
-    particle2: 161
+  - particle1: 110
+    particle2: 111
     restLength: 0.26502654
     constraintForce: 0
     tearResistance: 1
-  - particle1: 161
-    particle2: 162
+  - particle1: 111
+    particle2: 112
     restLength: 0.20194809
     constraintForce: 0
     tearResistance: 1
-  - particle1: 162
-    particle2: 163
+  - particle1: 112
+    particle2: 113
     restLength: 0.19826613
     constraintForce: 0
     tearResistance: 1
@@ -4791,7 +4793,8 @@ MonoBehaviour:
   inThreshold: 0.05
   outSpeed: 6
   inSpeed: 4
-  maxLength: 4.1
+  maxLength: 15
+  maxMovementRadius: 4
   dragOutSpeedMultiplier: 2
   disableRetractWhileDragging: 1
   showMovementZones: 1
@@ -4822,7 +4825,7 @@ MonoBehaviour:
     motionVectors: 0
     renderingLayerMask: 4294967295
   <particleColor>k__BackingField: {r: 0, g: 0, b: 0, a: 1}
-  <radiusScale>k__BackingField: 1
+  <radiusScale>k__BackingField: 0
 --- !u!1 &1737501464
 GameObject:
   m_ObjectHideFlags: 0
@@ -7578,4 +7581,4 @@ SceneRoots:
   - {fileID: 876719296}
   - {fileID: 1224386533}
   - {fileID: 1737501466}
-  - {fileID: 704606173}
+  - {fileID: 798739146}
