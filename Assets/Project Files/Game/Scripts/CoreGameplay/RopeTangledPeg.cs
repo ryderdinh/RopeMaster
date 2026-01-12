@@ -14,6 +14,10 @@ public class RopeTangledPeg : MonoBehaviour
     public RopeGroupItem ropeGroup; // ✅ Reference to RopeGroupItem
     public RopeTangledPegSlot currentSlot;
     public Collider floorCollider;
+    
+    [Header("Rope Attachment")]
+    [Tooltip("Control point - điểm nối rope với peg (nếu null, dùng transform.position)")]
+    public Transform controlPoint;
 
     [Header("Peg Properties")]
     public PegType pegType = PegType.Movable;
@@ -25,6 +29,11 @@ public class RopeTangledPeg : MonoBehaviour
     public float damping = 10f;
     public float maxAccel = 50f;
     public float minDistance = 0.05f;
+    
+    [Header("Drag Mode")]
+    [Tooltip("Nếu true: dùng physics spring. Nếu false: move trực tiếp (smooth)")]
+    public bool usePhysicsDrag = true;
+    public float smoothDragSpeed = 15f;
 
     [Header("Visual")]
     public Renderer pegRenderer;
@@ -47,12 +56,23 @@ public class RopeTangledPeg : MonoBehaviour
             transform.position = currentSlot.transform.position;
         }
         
+        // ✅ AUTO-DETECT control point nếu có child tên "RopeAttachPoint"
+        if (controlPoint == null)
+        {
+            Transform attachPoint = transform.Find("RopeAttachPoint");
+            if (attachPoint != null)
+            {
+                controlPoint = attachPoint;
+                Debug.Log($"[Peg] Auto-detected RopeAttachPoint in {gameObject.name}");
+            }
+        }
+        
         // Apply initial color based on type
         UpdateVisual();
     }
 
     /// <summary>
-    /// ✅ DI CHUYỂN PEG THEO TARGET
+    /// ✅ DI CHUYỂN PEG THEO TARGET - Prevents jitter during drag
     /// </summary>
     public float MoveTowards(Vector3 target)
     {
@@ -62,7 +82,7 @@ public class RopeTangledPeg : MonoBehaviour
             return 0f; // Fixed peg không di chuyển
         }
         
-        // ✅ GET VALID TARGET FROM ROPE GROUP
+        // ✅ GET VALID TARGET FROM ROPE GROUP (check constraints)
         if (ropeGroup != null)
         {
             target = ropeGroup.GetRopeDragTargetPos(this, target);
@@ -70,11 +90,22 @@ public class RopeTangledPeg : MonoBehaviour
         
         Vector3 delta = target - transform.position;
         float distance = delta.magnitude;
+        
+        // ✅ DIRECT POSITION CONTROL - No physics forces to prevent rope pulling back
+        // Khi drag, dùng kinematic để rope không kéo peg về
+        if (distance > minDistance)
+        {
+            // Set kinematic để tắt physics forces từ rope
+            rb.isKinematic = true;
+            
+            // Direct position update - smooth lerp
+            Vector3 newPos = Vector3.Lerp(transform.position, target, smoothDragSpeed * Time.deltaTime);
+            transform.position = newPos;
+            
+            // Clear velocity để không bị jerk khi thả
+            rb.velocity = Vector3.zero;
+        }
 
-        Vector3 accel = stiffness * delta - damping * rb.velocity;
-        accel = Vector3.ClampMagnitude(accel, maxAccel);
-
-        rb.AddForce(accel, ForceMode.Acceleration);
         return distance;
     }
 
@@ -199,6 +230,46 @@ public class RopeTangledPeg : MonoBehaviour
     {
         // Convert world position to grid coordinates
         return Vector2Int.zero;
+    }
+    
+    // ================= CONTROL POINT METHODS =================
+    
+    /// <summary>
+    /// ✅ GET CONTROL POINT POSITION - Điểm nối rope thực tế
+    /// </summary>
+    public Vector3 GetControlPointPosition()
+    {
+        // Nếu có control point riêng, dùng vị trí đó
+        if (controlPoint != null)
+        {
+            return controlPoint.position;
+        }
+        
+        // Nếu không, dùng vị trí của peg (center)
+        return transform.position;
+    }
+    
+    /// <summary>
+    /// ✅ GET CONTROL POINT TRANSFORM - Để attach rope
+    /// </summary>
+    public Transform GetControlPointTransform()
+    {
+        // Nếu có control point riêng, return transform đó
+        if (controlPoint != null)
+        {
+            return controlPoint;
+        }
+        
+        // Nếu không, return transform của peg
+        return transform;
+    }
+    
+    /// <summary>
+    /// ✅ SET CONTROL POINT - Assign control point programmatically
+    /// </summary>
+    public void SetControlPoint(Transform point)
+    {
+        controlPoint = point;
     }
 
     // ================= DEBUG =================

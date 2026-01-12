@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+﻿﻿using UnityEngine;
 using UnityEngine.EventSystems;
 using System;
 
@@ -17,6 +17,11 @@ public class RopeInputManager : MonoBehaviour
     [SerializeField] private float tapThreshold = 0.2f;
     [SerializeField] private float dragThreshold = 10f;
     [SerializeField] private float pegHoverHeight = 1f;
+    
+    [Header("Drag Mode")]
+    [Tooltip("Nếu true: peg snap vào grid. Nếu false: peg di chuyển tự do")]
+    [SerializeField] private bool snapToGrid = true;
+    [SerializeField] private float smoothDragSpeed = 15f;
     
     [Header("Raycast Settings")]
     [SerializeField] private float maxRaycastDistance = 100f;

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+﻿﻿using System.Collections.Generic;
 using Obi;
 using UnityEngine;
 
@@ -14,13 +14,9 @@ public class RopeGroupItem : MonoBehaviour
     [Tooltip("1 = chỉ dùng Rope1 (Peg1↔Peg2), 2 = dùng cả Rope1+Rope2 (Peg1↔Peg2↔Peg3)")]
     [SerializeField] private int ropeCount = 2;
     
-    [Header("Ropes")]
-    [SerializeField] private ObiRope rope1;
-    [SerializeField] private ObiRope rope2;
-    
-    [Header("Rope Cursors")]
-    [SerializeField] private ObiRopeCursor cursor1;
-    [SerializeField] private ObiRopeCursor cursor2;
+    [Header("Rope Items")]
+    [SerializeField] private RopeItem ropeItem1;
+    [SerializeField] private RopeItem ropeItem2;
     
     [Header("Pegs (Climbers)")]
     [SerializeField] private RopeTangledPeg peg1;
@@ -33,18 +29,22 @@ public class RopeGroupItem : MonoBehaviour
     [SerializeField] public Material material0;
     
     [Header("Roll out/in thresholds")]
-    public float outThreshold = 0.5f;
+    [Tooltip("Rope extend threshold - set VERY LOW để rope extend ngay lập tức")]
+    public float outThreshold = 0.01f;  // ✅ Rất thấp để rope extend immediately
     public float inThreshold = 0.2f;
     
     [Header("Roll out/in speeds")]
-    public float outSpeed = 8f;
+    [Tooltip("Rope extend speed - set HIGH để rope theo kịp peg")]
+    public float outSpeed = 50f;  // ✅ Rất nhanh để theo kịp peg movement
     public float inSpeed = 3f;
     
     [Header("Length Limits")]
-    public float maxMovementRadius = 5f;
+    [Tooltip("Bán kính di chuyển tối đa từ anchor peg - tăng giá trị này để peg di chuyển xa hơn")]
+    public float maxMovementRadius = 10f;  // ✅ Tăng lên 10m (có thể adjust theo nhu cầu)
     
     [Header("Drag Behavior")]
-    public float dragOutSpeedMultiplier = 2f;
+    [Tooltip("Speed multiplier khi drag - rope extend CỰC NHANH để không giới hạn peg")]
+    public float dragOutSpeedMultiplier = 5f;  // ✅ 5x faster khi drag
     public bool disableRetractWhileDragging = true;
     public float retractDelay = 0.3f;
     public float postDropRetractSpeed = 5f;
@@ -86,9 +86,9 @@ public class RopeGroupItem : MonoBehaviour
     private RopeBlueprintLoader blueprintLoader;
     private RopeCollisionHandler collisionHandler;
     
-    // Properties
-    public ObiRope Rope1 => rope1;
-    public ObiRope Rope2 => rope2;
+    // ✅ Backward compatibility - access through RopeItem
+    public RopeItem Rope1 => ropeItem1;
+    public RopeItem Rope2 => ropeItem2;
     
     public int RopeCount => ropeCount;
     public bool UsesTwoRopes => ropeCount >= 2;
@@ -126,8 +126,8 @@ public class RopeGroupItem : MonoBehaviour
     /// </summary>
     private void AutoDetectRopeCount()
     {
-        bool rope1Active = rope1 != null && rope1.gameObject.activeInHierarchy;
-        bool rope2Active = rope2 != null && rope2.gameObject.activeInHierarchy;
+        bool rope1Active = ropeItem1 != null && ropeItem1.IsActive;
+        bool rope2Active = ropeItem2 != null && ropeItem2.IsActive;
         
         if (rope1Active && rope2Active)
         {
@@ -152,8 +152,8 @@ public class RopeGroupItem : MonoBehaviour
         if (ropeCount == 1)
         {
             // ✅ Chỉ dùng Rope 1 (Peg1 ↔ Peg2)
-            if (rope1 != null) rope1.gameObject.SetActive(true);
-            if (rope2 != null) rope2.gameObject.SetActive(false);
+            if (ropeItem1 != null) ropeItem1.SetActive(true);
+            if (ropeItem2 != null) ropeItem2.SetActive(false);
             
             if (peg1 != null) peg1.gameObject.SetActive(true);
             if (peg2 != null) peg2.gameObject.SetActive(true);
@@ -164,8 +164,8 @@ public class RopeGroupItem : MonoBehaviour
         else if (ropeCount >= 2)
         {
             // ✅ Dùng cả Rope 1 và Rope 2 (Peg1 ↔ Peg2 ↔ Peg3)
-            if (rope1 != null) rope1.gameObject.SetActive(true);
-            if (rope2 != null) rope2.gameObject.SetActive(true);
+            if (ropeItem1 != null) ropeItem1.SetActive(true);
+            if (ropeItem2 != null) ropeItem2.SetActive(true);
             
             if (peg1 != null) peg1.gameObject.SetActive(true);
             if (peg2 != null) peg2.gameObject.SetActive(true);
@@ -178,14 +178,14 @@ public class RopeGroupItem : MonoBehaviour
     private void Start()
     {
         // ✅ Chỉ init ropes đang active
-        if (rope1 != null && rope1.gameObject.activeInHierarchy)
+        if (ropeItem1 != null && ropeItem1.IsActive)
         {
-            restLength1 = rope1.restLength;
+            restLength1 = ropeItem1.RestLength;
         }
         
-        if (rope2 != null && rope2.gameObject.activeInHierarchy && ropeCount >= 2)
+        if (ropeItem2 != null && ropeItem2.IsActive && ropeCount >= 2)
         {
-            restLength2 = rope2.restLength;
+            restLength2 = ropeItem2.RestLength;
         }
     }
     
@@ -203,15 +203,15 @@ public class RopeGroupItem : MonoBehaviour
         this.ropeData = ropeData;
         
         // ✅ Chỉ init rope 1 (luôn có)
-        if (rope1 != null && rope1.gameObject.activeInHierarchy)
+        if (ropeItem1 != null && ropeItem1.IsActive && ropeItem1.Rope != null)
         {
-            rope1.stretchingScale = ropeStretching;
+            ropeItem1.Rope.stretchingScale = ropeStretching;
         }
         
         // ✅ Chỉ init rope 2 nếu dùng 2 ropes
-        if (ropeCount >= 2 && rope2 != null && rope2.gameObject.activeInHierarchy)
+        if (ropeCount >= 2 && ropeItem2 != null && ropeItem2.IsActive && ropeItem2.Rope != null)
         {
-            rope2.stretchingScale = ropeStretching;
+            ropeItem2.Rope.stretchingScale = ropeStretching;
         }
         
         // ✅ Set group cho active pegs
@@ -330,12 +330,12 @@ public class RopeGroupItem : MonoBehaviour
     {
         if (isEliminate) return;
         
-        if (rope1 != null && !isEliminateRope1)
+        if (Rope1 != null && !isEliminateRope1)
         {
             SetColor1(colorType);
         }
         
-        if (rope2 != null && !isEliminateRope2)
+        if (Rope2 != null && !isEliminateRope2)
         {
             SetColor2(colorType);
         }
@@ -343,10 +343,10 @@ public class RopeGroupItem : MonoBehaviour
     
     private void SetColor1(int colorType)
     {
-        if (rope1 == null) return;
+        if (Rope1 == null) return;
         
         Color color = GetColorFromType(colorType);
-        var renderer = rope1.GetComponent<ObiRopeExtrudedRenderer>();
+        var renderer = ropeItem1.ExtrudedRenderer;
         if (renderer != null && renderer.material != null)
         {
             renderer.material.color = color;
@@ -355,10 +355,10 @@ public class RopeGroupItem : MonoBehaviour
     
     private void SetColor2(int colorType)
     {
-        if (rope2 == null) return;
+        if (Rope2 == null) return;
         
         Color color = GetColorFromType(colorType);
-        var renderer = rope2.GetComponent<ObiRopeExtrudedRenderer>();
+        var renderer = ropeItem2.ExtrudedRenderer;
         if (renderer != null && renderer.material != null)
         {
             renderer.material.color = color;
@@ -440,14 +440,14 @@ public class RopeGroupItem : MonoBehaviour
     /// </summary>
     public void SetRopeBlueprint1(ObiRopeBlueprint blueprint)
     {
-        if (rope1 == null || blueprint == null)
+        if (Rope1 == null || blueprint == null)
         {
             Debug.LogWarning("[RopeGroupItem] Cannot set blueprint - rope1 or blueprint is null");
             return;
         }
         
         // ✅ OBI 7.1: Directly set blueprint
-        rope1.ropeBlueprint = blueprint;
+        ropeItem1.Rope.ropeBlueprint = blueprint;
         
         // ✅ Wait for blueprint to load, then update rest length
         StartCoroutine(WaitForBlueprintLoad1(blueprint));
@@ -458,9 +458,9 @@ public class RopeGroupItem : MonoBehaviour
         // Wait a frame for blueprint to be applied
         yield return null;
         
-        if (rope1 != null)
+        if (Rope1 != null)
         {
-            restLength1 = rope1.restLength;
+            restLength1 = ropeItem1.Rope.restLength;
             Debug.Log($"[RopeGroupItem] Rope1 blueprint set: {blueprint.name}, restLength={restLength1:F2}");
         }
     }
@@ -470,14 +470,14 @@ public class RopeGroupItem : MonoBehaviour
     /// </summary>
     public void SetRopeBlueprint2(ObiRopeBlueprint blueprint)
     {
-        if (rope2 == null || blueprint == null)
+        if (Rope2 == null || blueprint == null)
         {
             Debug.LogWarning("[RopeGroupItem] Cannot set blueprint - rope2 or blueprint is null");
             return;
         }
         
         // ✅ OBI 7.1: Directly set blueprint
-        rope2.ropeBlueprint = blueprint;
+        ropeItem2.Rope.ropeBlueprint = blueprint;
         
         // ✅ Wait for blueprint to load, then update rest length
         StartCoroutine(WaitForBlueprintLoad2(blueprint));
@@ -488,9 +488,9 @@ public class RopeGroupItem : MonoBehaviour
         // Wait a frame for blueprint to be applied
         yield return null;
         
-        if (rope2 != null)
+        if (Rope2 != null)
         {
-            restLength2 = rope2.restLength;
+            restLength2 = ropeItem2.Rope.restLength;
             Debug.Log($"[RopeGroupItem] Rope2 blueprint set: {blueprint.name}, restLength={restLength2:F2}");
         }
     }
@@ -522,13 +522,13 @@ public class RopeGroupItem : MonoBehaviour
     public bool IsMaxTenser()
     {
         // ✅ Luôn check rope 1
-        float tension1 = GetRopeTension(rope1, restLength1);
+        float tension1 = GetRopeTension(ropeItem1.Rope, restLength1);
         if (tension1 >= maxTensionAllowed) return true;
         
         // ✅ Chỉ check rope 2 nếu dùng 2 ropes
-        if (ropeCount >= 2 && rope2 != null && rope2.gameObject.activeInHierarchy)
+        if (ropeCount >= 2 && Rope2 != null && Rope2.gameObject.activeInHierarchy)
         {
-            float tension2 = GetRopeTension(rope2, restLength2);
+            float tension2 = GetRopeTension(ropeItem2.Rope, restLength2);
             if (tension2 >= maxTensionAllowed) return true;
         }
         
@@ -540,16 +540,16 @@ public class RopeGroupItem : MonoBehaviour
         // ✅ Check rope 1 (Peg1 ↔ Peg2)
         if (climber == peg1 || climber == peg2)
         {
-            float tension = GetRopeTension(rope1, restLength1);
+            float tension = GetRopeTension(ropeItem1.Rope, restLength1);
             return tension >= maxTensionAllowed;
         }
         
         // ✅ Check rope 2 (Peg2 ↔ Peg3) - CHỈ KHI dùng 2 ropes
         if (ropeCount >= 2 && (climber == peg2 || climber == peg3))
         {
-            if (rope2 != null && rope2.gameObject.activeInHierarchy)
+            if (Rope2 != null && Rope2.gameObject.activeInHierarchy)
             {
-                float tension = GetRopeTension(rope2, restLength2);
+                float tension = GetRopeTension(ropeItem2.Rope, restLength2);
                 return tension >= maxTensionAllowed;
             }
         }
@@ -564,10 +564,50 @@ public class RopeGroupItem : MonoBehaviour
         return Mathf.Max(0, currentLength - restLength);
     }
     
+    /// <summary>
+    /// ✅ GET ROPE TENSION FOR PEG - Return normalized tension (0-1) for smooth movement
+    /// </summary>
+    public float GetRopeTensionForPeg(RopeTangledPeg peg)
+    {
+        if (peg == null) return 0f;
+        
+        float maxTension = 3f; // Max tension threshold
+        float totalTension = 0f;
+        int ropeCount = 0;
+        
+        // Check rope 1 if peg is connected to it
+        if (peg == peg1 || peg == peg2)
+        {
+            if (ropeItem1 != null && ropeItem1.IsActive && ropeItem1.Rope != null)
+            {
+                float tension = GetRopeTension(ropeItem1.Rope, restLength1);
+                totalTension += tension;
+                ropeCount++;
+            }
+        }
+        
+        // Check rope 2 if peg is connected to it
+        if (ropeCount >= 2 && (peg == peg2 || peg == peg3))
+        {
+            if (ropeItem2 != null && ropeItem2.IsActive && ropeItem2.Rope != null)
+            {
+                float tension = GetRopeTension(ropeItem2.Rope, restLength2);
+                totalTension += tension;
+                ropeCount++;
+            }
+        }
+        
+        if (ropeCount == 0) return 0f;
+        
+        // Average tension, normalized to 0-1
+        float avgTension = totalTension / ropeCount;
+        return Mathf.Clamp01(avgTension / maxTension);
+    }
+    
     public int GetRopeIndex(ObiRope rope)
     {
-        if (rope == rope1) return 0;
-        if (rope == rope2) return 1;
+        if (rope == Rope1.Rope) return 0;
+        if (rope == Rope2.Rope) return 1;
         return -1;
     }
     
@@ -576,11 +616,11 @@ public class RopeGroupItem : MonoBehaviour
     private void Update()
     {
         // ✅ Luôn update rope 1 (nếu active và không eliminated)
-        if (rope1 != null && rope1.gameObject.activeInHierarchy && 
-            cursor1 != null && !isEliminateRope1)
+        if (ropeItem1 != null && ropeItem1.IsActive && 
+            ropeItem1.Cursor != null && !isEliminateRope1)
         {
             UpdateRope(
-                rope1, cursor1, 
+                ropeItem1.Rope, ropeItem1.Cursor, 
                 ref restLength1, 
                 ref isDragging1, 
                 ref timeSinceDropped1, 
@@ -589,11 +629,11 @@ public class RopeGroupItem : MonoBehaviour
         }
         
         // ✅ Chỉ update rope 2 nếu dùng 2 ropes
-        if (ropeCount >= 2 && rope2 != null && rope2.gameObject.activeInHierarchy && 
-            cursor2 != null && !isEliminateRope2)
+        if (ropeCount >= 2 && ropeItem2 != null && ropeItem2.IsActive && 
+            ropeItem2.Cursor != null && !isEliminateRope2)
         {
             UpdateRope(
-                rope2, cursor2, 
+                ropeItem2.Rope, ropeItem2.Cursor, 
                 ref restLength2, 
                 ref isDragging2, 
                 ref timeSinceDropped2, 
@@ -616,55 +656,21 @@ public class RopeGroupItem : MonoBehaviour
         ref float timeSinceDropped,
         ref bool justDropped)
     {
+        // ✅ SIMPLE OBIROПЕРEEL LOGIC - Exactly like the example
         float length = rope.CalculateLength();
         float diff = Mathf.Max(0, length - restLength);
         float lengthChange = 0;
-        
-        float activeOutSpeed = isDragging ? outSpeed * dragOutSpeedMultiplier : outSpeed;
-        float activeInSpeed;
-        
-        if (isDragging && disableRetractWhileDragging)
-        {
-            activeInSpeed = 0f;
-        }
-        else if (justDropped && timeSinceDropped < retractDelay)
-        {
-            activeInSpeed = 0f;
-        }
-        else if (justDropped && timeSinceDropped >= retractDelay)
-        {
-            activeInSpeed = postDropRetractSpeed;
-        }
-        else
-        {
-            activeInSpeed = inSpeed;
-        }
-        
+
+        // if the rope has been stretched beyond the reel out threshold, increase its rest length:
         if (diff > outThreshold)
-        {
-            lengthChange = activeOutSpeed * Time.deltaTime;
-            justDropped = false;
-        }
-        
-        if (diff < inThreshold && activeInSpeed > 0f)
-        {
-            lengthChange = -activeInSpeed * Time.deltaTime;
-        }
-        
-        if (Mathf.Abs(lengthChange) > 0.0001f)
-        {
-            restLength = cursor.ChangeLength(lengthChange);
-        }
-        
-        if (justDropped)
-        {
-            timeSinceDropped += Time.deltaTime;
-            
-            if (diff < inThreshold * 0.5f)
-            {
-                justDropped = false;
-            }
-        }
+            lengthChange = outSpeed * Time.deltaTime;
+
+        // if the rope is not stretched past the reel in threshold, decrease its rest length:
+        if (diff < inThreshold)
+            lengthChange = -inSpeed * Time.deltaTime;
+
+        // set the new rest length:
+        restLength = cursor.ChangeLength(lengthChange);
     }
     
     // ================= DRAG CONTROL =================
@@ -764,23 +770,15 @@ public class RopeGroupItem : MonoBehaviour
         Vector3 toTarget = dragPos - anchorPos;
         float distance = toTarget.magnitude;
         
-        if (blockOnMaxTension && IsMaxTenser(climber))
-        {
-            Vector3 currentPos = climber.transform.position;
-            float currentDistance = Vector3.Distance(currentPos, anchorPos);
-            float targetDistance = distance;
-            
-            if (targetDistance >= currentDistance)
-            {
-                return currentPos;
-            }
-        }
-        
+        // ✅ RADIUS-BASED CONSTRAINT - Di chuyển dựa vào bán kính từ anchor peg
+        // Rope sẽ tự động extend/retract, KHÔNG giới hạn movement
         if (distance > maxMovementRadius)
         {
+            // Clamp position to radius boundary
             return anchorPos + toTarget.normalized * maxMovementRadius;
         }
         
+        // ✅ Trong bán kính → Di chuyển tự do
         return dragPos;
     }
     
@@ -811,8 +809,8 @@ public class RopeGroupItem : MonoBehaviour
     {
         if (collisionHandler == null) return false;
         
-        bool rope1Colliding = rope1 != null && collisionHandler.IsRopeColliding(rope1);
-        bool rope2Colliding = rope2 != null && collisionHandler.IsRopeColliding(rope2);
+        bool rope1Colliding = Rope1 != null && collisionHandler.IsRopeColliding(ropeItem1.Rope);
+        bool rope2Colliding = Rope2 != null && collisionHandler.IsRopeColliding(ropeItem2.Rope);
         
         return rope1Colliding || rope2Colliding;
     }
@@ -821,12 +819,12 @@ public class RopeGroupItem : MonoBehaviour
     {
         if (collisionHandler == null) return false;
         
-        int rope1Frames = rope1 != null ? collisionHandler.GetRopeNoCollisionFrames(rope1) : 0;
-        int rope2Frames = rope2 != null ? collisionHandler.GetRopeNoCollisionFrames(rope2) : 0;
+        int rope1Frames = Rope1 != null ? collisionHandler.GetRopeNoCollisionFrames(ropeItem1.Rope) : 0;
+        int rope2Frames = Rope2 != null ? collisionHandler.GetRopeNoCollisionFrames(ropeItem2.Rope) : 0;
         
         int requiredFrames = 30;
         
-        if (rope2 == null)
+        if (Rope2 == null)
         {
             return rope1Frames >= requiredFrames;
         }
@@ -858,17 +856,17 @@ public class RopeGroupItem : MonoBehaviour
     
     public void EliminateRope(ObiRope rope)
     {
-        if (rope == rope1)
+        if (rope == Rope1.Rope)
         {
             isEliminateRope1 = true;
         }
         
-        if (rope == rope2)
+        if (rope == Rope2.Rope)
         {
             isEliminateRope2 = true;
         }
         
-        if ((rope2 == null && isEliminateRope1) || 
+        if ((Rope2 == null && isEliminateRope1) || 
             (isEliminateRope1 && isEliminateRope2))
         {
             Eliminate();
@@ -882,8 +880,8 @@ public class RopeGroupItem : MonoBehaviour
     
     public void HideRope()
     {
-        if (rope1 != null) rope1.gameObject.SetActive(false);
-        if (rope2 != null) rope2.gameObject.SetActive(false);
+        if (Rope1 != null) Rope1.gameObject.SetActive(false);
+        if (Rope2 != null) Rope2.gameObject.SetActive(false);
     }
     
     // ================= SAVE/LOAD =================
@@ -929,14 +927,14 @@ public class RopeGroupItem : MonoBehaviour
         
         if (blueprintLoader != null)
         {
-            if (rope1 != null)
+            if (Rope1 != null)
             {
-                data.particlePositionsData = blueprintLoader.SaveRopeShape(rope1);
+                data.particlePositionsData = blueprintLoader.SaveRopeShape(Rope1.Rope);
             }
             
-            if (rope2 != null)
+            if (Rope2 != null)
             {
-                data.particlePositionsData2 = blueprintLoader.SaveRopeShape(rope2);
+                data.particlePositionsData2 = blueprintLoader.SaveRopeShape(Rope2.Rope);
             }
         }
         

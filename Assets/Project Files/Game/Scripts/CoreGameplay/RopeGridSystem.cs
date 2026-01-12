@@ -425,8 +425,20 @@ public class RopeGridSystem : MonoBehaviour
             Debug.Log($"[GridSystem] Peg2 positioned at {peg2WorldPos}");
         }
         
-        // ✅ CREATE BLUEPRINT CHO ROPE 1
-        StartCoroutine(CreateBlueprintForRope1(ropeGroup, peg1WorldPos, peg2WorldPos));
+        // ✅ GET CONTROL POINT POSITIONS (nếu có)
+        Vector3 controlPoint1 = ropeGroup.Climber1 != null 
+            ? ropeGroup.Climber1.GetControlPointPosition() 
+            : peg1WorldPos;
+        
+        Vector3 controlPoint2 = ropeGroup.Climber2 != null 
+            ? ropeGroup.Climber2.GetControlPointPosition() 
+            : peg2WorldPos;
+        
+        Debug.Log($"[GridSystem] Control Point 1: {controlPoint1}");
+        Debug.Log($"[GridSystem] Control Point 2: {controlPoint2}");
+        
+        // ✅ CREATE BLUEPRINT CHO ROPE 1 với control points
+        StartCoroutine(CreateBlueprintForRope1(ropeGroup, controlPoint1, controlPoint2));
         
         // Occupy cells
         OccupyCell(testPeg1Pos.x, testPeg1Pos.y, ropeGroup.Climber1.gameObject);
@@ -456,65 +468,73 @@ public class RopeGridSystem : MonoBehaviour
         // ✅ Create blueprint với settings tối ưu
         ObiRopeBlueprint blueprint = ScriptableObject.CreateInstance<ObiRopeBlueprint>();
         blueprint.path.Clear();
-        blueprint.pooledParticles = 100;
-        blueprint.resolution = 1.0f; // ✅ Tăng lên để có nhiều particles hơn
-        blueprint.thickness = 0.15f;
+        blueprint.pooledParticles = 50;
+        blueprint.resolution = 0.5f; // ✅ Tăng lên để có nhiều particles hơn
+        blueprint.thickness = 0.2f;
         
         // ✅ Build rope path với 2 control points (start → end)
-        int filter = ObiUtils.MakeFilter(ObiUtils.CollideWithEverything, 0);
+        int collisionMask = ObiUtils.CollideWithEverything & ~(1 << 1);
+        int filter = ObiUtils.MakeFilter(collisionMask, 0);
         
-        // Transform to local space
-        Vector3 startLs = ropeGroup.transform.InverseTransformPoint(startPos);
-        Vector3 endLs = ropeGroup.transform.InverseTransformPoint(endPos);
+        // ✅ IMPORTANT: Transform to Rope1's local space (NOT RopeGroup's)
+        // Vì Rope1 là child của RopeGroup, và RopeAttachPoint là child của Peg
+        Vector3 startLs = ropeGroup.Rope1.transform.InverseTransformPoint(startPos);
+        Vector3 endLs = ropeGroup.Rope1.transform.InverseTransformPoint(endPos);
         float distance = Vector3.Distance(startLs, endLs);
-        Vector3 tangent = (endLs - startLs).normalized * (distance * 0.1f); // Scale tangent with distance
         
-        Debug.Log($"[GridSystem] Start Local: {startLs}, End Local: {endLs}, Distance: {distance:F2}");
+        // ✅ Tạo tangent vectors theo nguyên tắc Bezier curve
+        // Tangent hướng TỪ điểm này SANG điểm kia, độ dài = 1/3 khoảng cách
+        Vector3 direction = (endLs - startLs).normalized;
+        float tangentLength = distance * 0.33f; // 1/3 khoảng cách cho smooth curve
         
-        // Add control points với mass cao hơn để stable hơn
+        Debug.Log($"[GridSystem] Start World: {startPos}, End World: {endPos}");
+        Debug.Log($"[GridSystem] Start Local (Rope): {startLs}, End Local (Rope): {endLs}, Distance: {distance:F2}");
+        Debug.Log($"[GridSystem] Tangent length: {tangentLength:F2}");
+        
+        // ✅ Add control point 1 (START)
         blueprint.path.AddControlPoint(
             position: startLs,
-            inTangentVector: -tangent,
-            outTangentVector: tangent,
+            inTangentVector: -direction,
+            outTangentVector: direction,
             normal: Vector3.up,
-            mass: 0.2f, // ✅ Tăng mass
-            rotationalMass: 0.2f,
+            mass: 0.1f,
+            rotationalMass: 0.1f,
             thickness: 1f,
             filter: filter,
             color: Color.red,
-            name: "start"
+            name: "start1"
         );
         
+        // ✅ Add control point 2 (END)
         blueprint.path.AddControlPoint(
             position: endLs,
-            inTangentVector: -tangent,
-            outTangentVector: tangent,
+            inTangentVector: -direction,
+            outTangentVector: direction,
             normal: Vector3.up,
-            mass: 0.2f, // ✅ Tăng mass
-            rotationalMass: 0.2f,
-            thickness: 1f, // ✅ Match start thickness
+            mass: 0.1f,
+            rotationalMass: 0.1f,
+            thickness: 1f,
             filter: filter,
             color: Color.red,
-            name: "end"
+            name: "end1"
         );
         
         blueprint.path.FlushEvents();
         
         Debug.Log($"[GridSystem] Path created: {blueprint.path.ControlPointCount} control points");
         
-        // ✅ GENERATE blueprint (tạo particles) - wait for completion
         yield return StartCoroutine(blueprint.Generate());
         
         Debug.Log($"[GridSystem] Blueprint generated: {blueprint.particleCount} particles");
         
         // ✅ CREATE PARTICLE GROUPS cho start và end
-        CreateParticleGroups(blueprint);
+        // CreateParticleGroups(blueprint);
         
         // ✅ Set blueprint to rope
-        ropeGroup.Rope1.ropeBlueprint = blueprint;
+        ropeGroup.Rope1.Rope.ropeBlueprint = blueprint;
         
         Debug.Log($"[GridSystem] Blueprint assigned to Rope1");
-        Debug.Log($"[GridSystem] Rope1 restLength: {ropeGroup.Rope1.restLength}");
+        Debug.Log($"[GridSystem] Rope1 restLength: {ropeGroup.Rope1.Rope.restLength}");
         
         // ✅ Wait for rope to load blueprint
         yield return null;
@@ -546,9 +566,9 @@ public class RopeGridSystem : MonoBehaviour
         // Nếu quá ít particles, chia đều cho 2 groups
         int particlesPerGroup = Mathf.Max(1, Mathf.Min(3, blueprint.particleCount / 3));
         
-        // ✅ Create START group (first N particles)
+        // ✅ Create START group (first N particles) - tên khớp với control point
         ObiParticleGroup startGroup = ScriptableObject.CreateInstance<ObiParticleGroup>();
-        startGroup.name = "Start";
+        startGroup.name = "start1"; // ✅ Match control point name
         
         for (int i = 0; i < particlesPerGroup && i < blueprint.particleCount; i++)
         {
@@ -558,9 +578,9 @@ public class RopeGridSystem : MonoBehaviour
         blueprint.groups.Add(startGroup);
         Debug.Log($"[GridSystem] Start group created: {startGroup.particleIndices.Count} particles [0-{particlesPerGroup-1}]");
         
-        // ✅ Create END group (last N particles, không overlap với start)
+        // ✅ Create END group (last N particles, không overlap với start) - tên khớp với control point
         ObiParticleGroup endGroup = ScriptableObject.CreateInstance<ObiParticleGroup>();
-        endGroup.name = "End";
+        endGroup.name = "end1"; // ✅ Match control point name
         
         int endStartIndex = Mathf.Max(particlesPerGroup, blueprint.particleCount - particlesPerGroup);
         for (int i = endStartIndex; i < blueprint.particleCount; i++)
@@ -578,13 +598,13 @@ public class RopeGridSystem : MonoBehaviour
     /// </summary>
     private void SetupRopeAttachments(RopeGroupItem ropeGroup)
     {
-        if (ropeGroup.Rope1 == null || ropeGroup.Rope1.ropeBlueprint == null)
+        if (ropeGroup.Rope1 == null || ropeGroup.Rope1.Rope == null || ropeGroup.Rope1.Rope.ropeBlueprint == null)
         {
             Debug.LogWarning("[GridSystem] Cannot setup attachments - rope1 or blueprint is null");
             return;
         }
         
-        var blueprint = ropeGroup.Rope1.ropeBlueprint;
+        var blueprint = ropeGroup.Rope1.Rope.ropeBlueprint;
         
         if (blueprint.groups.Count < 2)
         {
@@ -593,100 +613,10 @@ public class RopeGridSystem : MonoBehaviour
         }
         
         Debug.Log("[GridSystem] ========== SETUP ATTACHMENTS ==========");
-        
-        // ✅ Clear existing attachments
-        var existingAttachments = ropeGroup.Rope1.GetComponents<ObiParticleAttachment>();
-        foreach (var attachment in existingAttachments)
-        {
-            Debug.Log($"[GridSystem] Destroying existing attachment: {attachment.name}");
-            if (Application.isPlaying)
-                Destroy(attachment);
-            else
-                DestroyImmediate(attachment);
-        }
-        
-        // ✅ Create attachment cho Peg1 (START) - DYNAMIC TYPE
-        if (ropeGroup.Climber1 != null)
-        {
-            ObiParticleAttachment attachment1 = ropeGroup.Rope1.gameObject.AddComponent<ObiParticleAttachment>();
-            attachment1.target = ropeGroup.Climber1.transform;
-            attachment1.particleGroup = blueprint.groups[0]; // Start group
-            attachment1.attachmentType = ObiParticleAttachment.AttachmentType.Dynamic; // ✅ DYNAMIC!
-            attachment1.constrainOrientation = false; // ✅ Allow rotation
-            attachment1.compliance = 0; // Rigid attachment
-            attachment1.breakThreshold = float.PositiveInfinity; // ✅ INFINITY - Never break!
-            
-            Debug.Log($"[GridSystem] Attachment1 created:");
-            Debug.Log($"  - Target: {ropeGroup.Climber1.name}");
-            Debug.Log($"  - Particle Group: {blueprint.groups[0].name} ({blueprint.groups[0].particleIndices.Count} particles)");
-            Debug.Log($"  - Type: Dynamic");
-            Debug.Log($"  - Break Threshold: Infinity");
-        }
-        
-        // ✅ Create attachment cho Peg2 (END) - DYNAMIC TYPE
-        if (ropeGroup.Climber2 != null)
-        {
-            ObiParticleAttachment attachment2 = ropeGroup.Rope1.gameObject.AddComponent<ObiParticleAttachment>();
-            attachment2.target = ropeGroup.Climber2.transform;
-            attachment2.particleGroup = blueprint.groups[1]; // End group
-            attachment2.attachmentType = ObiParticleAttachment.AttachmentType.Dynamic; // ✅ DYNAMIC!
-            attachment2.constrainOrientation = false; // ✅ Allow rotation
-            attachment2.compliance = 0; // Rigid attachment
-            attachment2.breakThreshold = float.PositiveInfinity; // ✅ INFINITY - Never break!
-            
-            Debug.Log($"[GridSystem] Attachment2 created:");
-            Debug.Log($"  - Target: {ropeGroup.Climber2.name}");
-            Debug.Log($"  - Particle Group: {blueprint.groups[1].name} ({blueprint.groups[1].particleIndices.Count} particles)");
-            Debug.Log($"  - Type: Dynamic");
-            Debug.Log($"  - Break Threshold: Infinity");
-        }
-        
-        // ✅ BIND attachments sau khi rope loaded vào solver
-        StartCoroutine(BindAttachmentsWhenReady(ropeGroup.Rope1));
+        ropeGroup.Rope1.SetAttachments();
         
         Debug.Log("[GridSystem] ✅ Attachments setup complete: Peg1 ↔ Rope1 ↔ Peg2");
         Debug.Log("[GridSystem] ========================================");
-    }
-    
-    /// <summary>
-    /// ✅ BIND ATTACHMENTS - Đợi rope load vào solver rồi bind
-    /// </summary>
-    private System.Collections.IEnumerator BindAttachmentsWhenReady(ObiRope rope)
-    {
-        Debug.Log("[GridSystem] Waiting for rope to load into solver...");
-        
-        // ✅ Đợi rope được load vào solver
-        int maxWaitFrames = 60; // Max 1 second at 60fps
-        int frameCount = 0;
-        
-        while (!rope.isLoaded && frameCount < maxWaitFrames)
-        {
-            yield return null;
-            frameCount++;
-        }
-        
-        if (!rope.isLoaded)
-        {
-            Debug.LogError("[GridSystem] Rope failed to load into solver after 60 frames!");
-            yield break;
-        }
-        
-        Debug.Log($"[GridSystem] Rope loaded after {frameCount} frames");
-        
-        // ✅ Trigger binding bằng cách disable/enable attachments
-        var attachments = rope.GetComponents<ObiParticleAttachment>();
-        foreach (var attachment in attachments)
-        {
-            if (attachment.enabled)
-            {
-                attachment.enabled = false;
-                yield return null;
-                attachment.enabled = true;
-                Debug.Log($"[GridSystem] Re-enabled attachment to {attachment.target.name}");
-            }
-        }
-        
-        Debug.Log("[GridSystem] ✅ All attachments re-enabled and bound!");
     }
     
     /// <summary>
