@@ -16,6 +16,11 @@ public class RopeCollisionHandler : MonoBehaviour
     [SerializeField] private bool startCheck;
     [SerializeField] private int framesRequiredForWin = 30;
     
+    [Header("Logging")]
+    [SerializeField] private bool logCollisions = true;
+    [SerializeField] private bool logKnots = true;
+    [SerializeField] private bool logKnotStateChanges = true;
+    
     [Header("Debug")]
     [SerializeField] private bool showDebugInfo;
     
@@ -28,6 +33,10 @@ public class RopeCollisionHandler : MonoBehaviour
     private Dictionary<int, int> _ropeNoCollisionFrame = new Dictionary<int, int>();
     private long _continuousCollisionFrames;
     private long _continuousNoCollisionFrames;
+    
+    // ✅ Knot tracking - để detect khi knot mới tạo hoặc được giải tỏa
+    private HashSet<string> _activeKnots = new HashSet<string>();
+    private int _lastKnotCount = 0;
     
     // Properties
     public bool StartCheck => startCheck;
@@ -74,6 +83,7 @@ public class RopeCollisionHandler : MonoBehaviour
         _collisionRopes.Clear();
         
         int ropeToRopeCollisions = 0;
+        HashSet<string> loggedPairs = new HashSet<string>(); // Tránh log duplicate
         
         // ✅ ITERATE THROUGH ALL CONTACTS
         for (int i = 0; i < e.count; i++)
@@ -96,11 +106,24 @@ public class RopeCollisionHandler : MonoBehaviour
                 if (ropeAIndex >= 0) _collisionRopes.Add(ropeAIndex);
                 if (ropeBIndex >= 0) _collisionRopes.Add(ropeBIndex);
                 
-                if (showDebugInfo)
+                // ✅ LOG COLLISION (chỉ 1 lần per pair per frame)
+                string pairId = GetPairId(ropeA, ropeB);
+                if (!loggedPairs.Contains(pairId))
                 {
-                    Debug.Log($"[Collision] {ropeA.name} <-> {ropeB.name} at particle {contact.bodyA}/{contact.bodyB}");
+                    loggedPairs.Add(pairId);
+                    
+                    if (logCollisions)
+                    {
+                        Debug.Log($"<color=cyan>[Collision] {ropeA.name} <-> {ropeB.name}</color>");
+                    }
                 }
             }
+        }
+        
+        // ✅ LOG KNOTS sau khi process tất cả collisions
+        if (ropeToRopeCollisions > 0)
+        {
+            LogKnots();
         }
         
         // ✅ UPDATE COLLISION FRAMES
@@ -117,6 +140,66 @@ public class RopeCollisionHandler : MonoBehaviour
         
         // ✅ UPDATE PER-ROPE NO-COLLISION FRAMES
         UpdateRopeNoCollisionFrames();
+    }
+
+    /// <summary>
+    /// ✅ LOG KNOTS - Ghi log khi phát hiện knots
+    /// </summary>
+    private void LogKnots()
+    {
+        if (!logKnots) return; // Skip nếu logging disabled
+        
+        var knots = GetAllKnots();
+        HashSet<string> currentKnots = new HashSet<string>();
+        
+        // Build current knot set
+        foreach (var knot in knots)
+        {
+            string knotId = GetPairId(knot.RopeA, knot.RopeB);
+            currentKnots.Add(knotId);
+        }
+        
+        // ✅ CHECK FOR NEW KNOTS
+        if (logKnotStateChanges)
+        {
+            foreach (var knotId in currentKnots)
+            {
+                if (!_activeKnots.Contains(knotId))
+                {
+                    // New knot created!
+                    var knot = knots.Find(k => GetPairId(k.RopeA, k.RopeB) == knotId);
+                    Debug.Log($"<color=red>🔴 NEW KNOT CREATED: {knot.RopeA.name} <-> {knot.RopeB.name} ({knot.CollisionCount} contacts)</color>");
+                }
+            }
+            
+            // ✅ CHECK FOR RESOLVED KNOTS
+            foreach (var knotId in _activeKnots)
+            {
+                if (!currentKnots.Contains(knotId))
+                {
+                    // Knot resolved!
+                    Debug.Log($"<color=green>✅ KNOT RESOLVED: {knotId}</color>");
+                }
+            }
+        }
+        
+        // ✅ LOG TOTAL KNOTS if count changed
+        if (knots.Count != _lastKnotCount)
+        {
+            if (knots.Count > 0)
+            {
+                Debug.Log($"<color=yellow>⚠️ Total Knots: {knots.Count}</color>");
+            }
+            else
+            {
+                Debug.Log($"<color=green>✅ All Knots Resolved! No knots remaining.</color>");
+            }
+            
+            _lastKnotCount = knots.Count;
+        }
+        
+        // Update active knots
+        _activeKnots = currentKnots;
     }
 
     /// <summary>
@@ -313,19 +396,207 @@ public class RopeCollisionHandler : MonoBehaviour
     }
 
     /// <summary>
+    /// ✅ GET COLLISION PAIRS - Biết dây nào đang dính với dây nào
+    /// </summary>
+    public List<RopeCollisionPair> GetRopeCollisionPairs()
+    {
+        List<RopeCollisionPair> pairs = new List<RopeCollisionPair>();
+        
+        if (_contactList == null || !startCheck) return pairs;
+        
+        HashSet<string> processedPairs = new HashSet<string>();
+        
+        // ✅ Iterate through all contacts
+        for (int i = 0; i < _contactList.count; i++)
+        {
+            var contact = _contactList[i];
+            
+            // Get actors involved
+            var actorA = _solver.particleToActor[_solver.simplices[contact.bodyA]].actor;
+            var actorB = _solver.particleToActor[_solver.simplices[contact.bodyB]].actor;
+            
+            // Only rope-to-rope collisions
+            if (actorA is ObiRope ropeA && actorB is ObiRope ropeB && actorA != actorB)
+            {
+                // Create unique pair ID to avoid duplicates
+                string pairId = GetPairId(ropeA, ropeB);
+                
+                if (!processedPairs.Contains(pairId))
+                {
+                    processedPairs.Add(pairId);
+                    
+                    pairs.Add(new RopeCollisionPair
+                    {
+                        RopeA = ropeA,
+                        RopeB = ropeB,
+                        CollisionCount = CountCollisionsBetween(ropeA, ropeB),
+                        IsKnot = IsKnotBetween(ropeA, ropeB)
+                    });
+                }
+            }
+        }
+        
+        return pairs;
+    }
+
+    /// <summary>
+    /// ✅ CHECK IF TWO ROPES FORM A KNOT
+    /// Knot = nhiều collision points + collision liên tục qua nhiều frames
+    /// </summary>
+    public bool IsKnotBetween(ObiRope ropeA, ObiRope ropeB)
+    {
+        if (_contactList == null) return false;
+        
+        int collisionCount = CountCollisionsBetween(ropeA, ropeB);
+        
+        // Knot criteria:
+        // 1. At least 3 collision points (ropes wrapped around each other)
+        // 2. Collision exists for multiple frames (stable knot)
+        return collisionCount >= 3 && _continuousCollisionFrames >= 10;
+    }
+
+    /// <summary>
+    /// ✅ COUNT COLLISION POINTS BETWEEN TWO ROPES
+    /// </summary>
+    private int CountCollisionsBetween(ObiRope ropeA, ObiRope ropeB)
+    {
+        if (_contactList == null) return 0;
+        
+        int count = 0;
+        
+        for (int i = 0; i < _contactList.count; i++)
+        {
+            var contact = _contactList[i];
+            
+            var actorA = _solver.particleToActor[_solver.simplices[contact.bodyA]].actor;
+            var actorB = _solver.particleToActor[_solver.simplices[contact.bodyB]].actor;
+            
+            // Check if this contact involves both ropes
+            if ((actorA == ropeA && actorB == ropeB) || 
+                (actorA == ropeB && actorB == ropeA))
+            {
+                count++;
+            }
+        }
+        
+        return count;
+    }
+
+    /// <summary>
+    /// ✅ GET UNIQUE PAIR ID for rope pair
+    /// </summary>
+    private string GetPairId(ObiRope ropeA, ObiRope ropeB)
+    {
+        int idA = ropeA.GetInstanceID();
+        int idB = ropeB.GetInstanceID();
+        
+        // Ensure consistent ordering
+        if (idA > idB)
+        {
+            int temp = idA;
+            idA = idB;
+            idB = temp;
+        }
+        
+        return $"{idA}_{idB}";
+    }
+
+    /// <summary>
+    /// ✅ GET ALL KNOTS IN SCENE
+    /// </summary>
+    public List<RopeCollisionPair> GetAllKnots()
+    {
+        List<RopeCollisionPair> knots = new List<RopeCollisionPair>();
+        
+        var allPairs = GetRopeCollisionPairs();
+        
+        foreach (var pair in allPairs)
+        {
+            if (pair.IsKnot)
+            {
+                knots.Add(pair);
+            }
+        }
+        
+        return knots;
+    }
+
+    /// <summary>
+    /// ✅ CHECK IF SPECIFIC ROPE IS IN A KNOT
+    /// </summary>
+    public bool IsRopeInKnot(ObiRope rope)
+    {
+        var knots = GetAllKnots();
+        
+        foreach (var knot in knots)
+        {
+            if (knot.RopeA == rope || knot.RopeB == rope)
+            {
+                return true;
+            }
+        }
+        
+        return false;
+    }
+
+    /// <summary>
+    /// ✅ GET ALL ROPES CONNECTED TO A SPECIFIC ROPE
+    /// Trả về tất cả dây đang dính với dây này
+    /// </summary>
+    public List<ObiRope> GetConnectedRopes(ObiRope targetRope)
+    {
+        List<ObiRope> connectedRopes = new List<ObiRope>();
+        
+        var allPairs = GetRopeCollisionPairs();
+        
+        foreach (var pair in allPairs)
+        {
+            if (pair.RopeA == targetRope && !connectedRopes.Contains(pair.RopeB))
+            {
+                connectedRopes.Add(pair.RopeB);
+            }
+            else if (pair.RopeB == targetRope && !connectedRopes.Contains(pair.RopeA))
+            {
+                connectedRopes.Add(pair.RopeA);
+            }
+        }
+        
+        return connectedRopes;
+    }
+
+    /// <summary>
     /// ✅ DEBUG GUI
     /// </summary>
     private void OnGUI()
     {
         if (!showDebugInfo) return;
         
-        GUILayout.BeginArea(new Rect(10, 10, 300, 200));
+        GUILayout.BeginArea(new Rect(10, 10, 400, 400));
         GUILayout.Box("Rope Collision Debug");
         GUILayout.Label($"Checking: {startCheck}");
         GUILayout.Label($"Collision Frames: {_continuousCollisionFrames}");
         GUILayout.Label($"No-Collision Frames: {_continuousNoCollisionFrames}");
         GUILayout.Label($"Colliding Ropes: {_collisionRopes.Count}");
         GUILayout.Label($"Untangled: {IsUntangled}");
+        
+        GUILayout.Space(10);
+        GUILayout.Label("=== Collision Pairs ===");
+        
+        var pairs = GetRopeCollisionPairs();
+        foreach (var pair in pairs)
+        {
+            GUILayout.Label(pair.ToString());
+        }
+        
+        GUILayout.Space(10);
+        GUILayout.Label($"=== Knots: {GetAllKnots().Count} ===");
+        
+        var knots = GetAllKnots();
+        foreach (var knot in knots)
+        {
+            GUILayout.Label($"🔴 {knot.ToString()}");
+        }
+        
         GUILayout.EndArea();
     }
 }
@@ -339,3 +610,28 @@ public struct QueryResult
     public Vector3 QueryPoint;
     public int SimplexIndex;
 }
+
+/// <summary>
+/// ✅ ROPE COLLISION PAIR - Thông tin chi tiết về 2 dây đang dính nhau
+/// </summary>
+public struct RopeCollisionPair
+{
+    /// <summary>Dây thứ nhất</summary>
+    public ObiRope RopeA;
+    
+    /// <summary>Dây thứ hai</summary>
+    public ObiRope RopeB;
+    
+    /// <summary>Số điểm collision giữa 2 dây</summary>
+    public int CollisionCount;
+    
+    /// <summary>Có phải là knot không (quấn chặt)</summary>
+    public bool IsKnot;
+    
+    public override string ToString()
+    {
+        string knotStatus = IsKnot ? "KNOT" : "collision";
+        return $"{RopeA.name} <-> {RopeB.name} ({CollisionCount} contacts, {knotStatus})";
+    }
+}
+
